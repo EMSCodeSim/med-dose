@@ -1,4 +1,4 @@
-const CACHE = "metro-med-dose-v71-safety-checks";
+const CACHE = "metro-med-dose-v72-protocol-guards";
 // Derive the reported version from the cache name so offline checks cannot drift.
 const BUNDLE_VERSION = CACHE.match(/-v(\d+)-/)?.[1] || "unknown";
 const CORE = ["/", "/offline.html", "/manifest.webmanifest", "/protocols/txa-500-63.html", "/medications/adenosine-vial.webp", "/icons/metro-med-dose-192.png", "/icons/metro-med-dose-512.png", "/icons/apple-touch-icon.png", "/icons/favicon-32.png"];
