@@ -24,22 +24,22 @@ const standardizedWorkflow:Plugin={
 function standardizedReasonKey(path:GenericDosePath){
   return path.patient+"|"+standardizedReasonLabel(path).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
 }
-function standardizedReasonOptions(paths:GenericDosePath[],group:"adult"|"pediatric"|"all",medicationId:string,stockConcentration:number){
-  const source=medicationId==="midazolam"?midazolamReasonOptions(paths,group):paths.filter(path=>path.patient===group&&epinephrinePathMatchesConcentration(path,stockConcentration,medicationId));
+function standardizedReasonOptions(paths:GenericDosePath[],group:"adult"|"pediatric"|"all",medicationId:string){
+  const source=medicationId==="midazolam"?midazolamReasonOptions(paths,group):paths.filter(path=>path.patient===group);
   const seen=new Set<string>();
   return source.filter(path=>{const key=standardizedReasonKey(path);if(seen.has(key))return false;seen.add(key);return true});
 }
-function standardizedRoutePaths(paths:GenericDosePath[],selected:GenericDosePath,medicationId:string,stockConcentration:number){
+function standardizedRoutePaths(paths:GenericDosePath[],selected:GenericDosePath,medicationId:string){
   const key=standardizedReasonKey(selected);
-  const source=medicationId==="midazolam"?midazolamRoutePaths(paths,selected):paths.filter(path=>path.patient===selected.patient&&epinephrinePathMatchesConcentration(path,stockConcentration,medicationId));
+  const source=medicationId==="midazolam"?midazolamRoutePaths(paths,selected):paths.filter(path=>path.patient===selected.patient);
   return source.filter(path=>standardizedReasonKey(path)===key&&!/-half$/.test(path.id));
 }
 
 `;
     code=code.replace(exportAnchor,helpers+exportAnchor);
 
-    const optionsOld='const options=medication.id==="midazolam"?midazolamReasonOptions(agentPaths,group):agentPaths.filter(x=>x.patient===group&&epinephrinePathMatchesConcentration(x,conc,medication.id));';
-    const optionsNew='const options=standardizedReasonOptions(agentPaths,group,medication.id,conc);';
+    const optionsOld='const options=medication.id==="midazolam"?midazolamReasonOptions(agentPaths,group):agentPaths.filter(x=>x.patient===group);';
+    const optionsNew='const options=standardizedReasonOptions(agentPaths,group,medication.id);';
     if(!code.includes(optionsOld))throw new Error("MedicationEngine indication options signature changed");
     code=code.replace(optionsOld,optionsNew);
 
