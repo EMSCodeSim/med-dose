@@ -2,15 +2,15 @@ import {useCallback,useEffect,useMemo,useState} from "react";
 import MedicationEngine from "./MedicationEngine";
 import EncounterReport from "./EncounterReport";
 import {fieldMedicationDefinition} from "./expandedFieldMedicationDefinitions";
-import {DEFAULT_FIELD_MEDICATION_IDS,CURRENT_DMP_PROTOCOL_REVISION} from "./medicationReleaseConfig";
-import {medicationApprovalStatus} from "./medicationApprovalStatus";
+import {CURRENT_DMP_PROTOCOL_REVISION} from "./medicationReleaseConfig";
+import {canOpenPublishedFieldMedication,medicationApprovalStatus} from "./medicationApprovalStatus";
 import {loadClinicalOverrides} from "./adminMedicationStore";
 import {loadMedicationCatalogState} from "./medicationCatalogStore";
 import {downloadLatestMedicationRelease,readFieldVisibility,readReleaseMeta,type ReleaseMeta} from "./medicationRelease";
 import type {RecordedAdministration} from "./encounterTypes";
 import InstallAppGuide from "./InstallAppGuide";
 import OfflineSetup from "./OfflineSetup";
-import {cacheAndVerifyOfflineFiles,OFFLINE_BUNDLE_VERSION,readOfflineReady,saveOfflineReady,type OfflineReadyRecord} from "./offlineReadiness";
+import {cacheAndVerifyOfflineFiles,hasVerifiedOfflineFiles,offlineVerificationKey,OFFLINE_BUNDLE_VERSION,readOfflineReady,saveOfflineReady,type OfflineReadyRecord} from "./offlineReadiness";
 import {flushCalculationReportQueue} from "./calculationReportLog";
 import "./fieldApp.css";
 
@@ -42,6 +42,22 @@ export default function FieldApp(){
     [favorites,setFavorites]=useState<string[]>(()=>readList("mmd-favorites")),[recent,setRecent]=useState<string[]>(()=>readList("mmd-recent")),[reportOpen,setReportOpen]=useState(false),[administrations,setAdministrations]=useState<RecordedAdministration[]>([]),[calculationSession,setCalculationSession]=useState(0),
     [releaseMeta,setReleaseMeta]=useState<ReleaseMeta|null>(readReleaseMeta),[releaseRevision,setReleaseRevision]=useState(0),[syncState,setSyncState]=useState<"idle"|"checking"|"updated"|"failed">("idle"),[syncError,setSyncError]=useState(""),
     [offlineRecord,setOfflineRecord]=useState<OfflineReadyRecord|null>(readOfflineReady),[offlineState,setOfflineState]=useState<"needed"|"downloading"|"ready"|"failed">(()=>readOfflineReady()?"ready":"needed"),[offlineError,setOfflineError]=useState("");
+  const [confirmedOfflineKey,setConfirmedOfflineKey]=useState<string|null>(null);
+  const offlineKey=offlineVerificationKey(offlineRecord,releaseMeta?.version);
+  const verifiedOffline=offlineKey!==null&&confirmedOfflineKey===offlineKey;
+  useEffect(()=>{
+    let current=true;
+    let generation=0;
+    const check=async()=>{
+      const checkId=++generation;
+      const ready=!!offlineKey&&await hasVerifiedOfflineFiles();
+      if(current&&checkId===generation)setConfirmedOfflineKey(ready?offlineKey:null);
+    };
+    void check();
+    window.addEventListener("focus",check);
+    window.addEventListener("pageshow",check);
+    return()=>{current=false;window.removeEventListener("focus",check);window.removeEventListener("pageshow",check)};
+  },[offlineKey,online]);
   useEffect(()=>{sessionStorage.removeItem("mmd-patient")},[]);
   useEffect(()=>{const on=()=>setOnline(true),off=()=>setOnline(false);addEventListener("online",on);addEventListener("offline",off);return()=>{removeEventListener("online",on);removeEventListener("offline",off)}},[]);
   useEffect(()=>localStorage.setItem("mmd-favorites",JSON.stringify(favorites)),[favorites]);
@@ -69,8 +85,8 @@ export default function FieldApp(){
     }catch(error){setOfflineState("failed");setOfflineError(error instanceof Error?error.message:"Offline download failed. Check your connection and retry.")}
   };
 
-  const meds=useMemo(()=>{const catalog=loadMedicationCatalogState(),fieldVisibility=readFieldVisibility(),releaseHidden=new Set([...(releaseMeta?.hiddenMedicationIds||[]),...(offlineRecord?.hiddenMedicationIds||[])]);const candidateIds=releaseMeta?.medicationIds?.length?releaseMeta.medicationIds:[...DEFAULT_FIELD_MEDICATION_IDS,...Object.keys(catalog)];const ids=Array.from(new Set(candidateIds)).filter(id=>{const item=catalog[id],hasDownloadedVisibility=Object.prototype.hasOwnProperty.call(fieldVisibility,id),hidden=hasDownloadedVisibility?fieldVisibility[id]===true:releaseHidden.has(id);return !hidden&&!item?.retired&&!item?.pending&&item?.visible!==false});return ids.map(id=>{const def=fieldMedicationDefinition(id);if(!def)return null;const status=medicationApprovalStatus(id);return{id,def,status}}).filter(Boolean) as {id:string;def:NonNullable<ReturnType<typeof fieldMedicationDefinition>>;status:ReturnType<typeof medicationApprovalStatus>}[]},[releaseRevision,releaseMeta?.version,releaseMeta?.hiddenMedicationIds,offlineRecord?.hiddenMedicationIds]);
-  const approvedMeds=useMemo(()=>meds.filter(({status})=>status.state==="approved"),[meds]);
+  const meds=useMemo(()=>{const catalog=loadMedicationCatalogState(),fieldVisibility=readFieldVisibility(),releaseHidden=new Set([...(releaseMeta?.hiddenMedicationIds||[]),...(offlineRecord?.hiddenMedicationIds||[])]);const candidateIds=releaseMeta?.protocolRevision===CURRENT_DMP_PROTOCOL_REVISION&&Array.isArray(releaseMeta?.medicationIds)?releaseMeta.medicationIds:[];const ids=Array.from(new Set(candidateIds)).filter(id=>{const item=catalog[id],hasDownloadedVisibility=Object.prototype.hasOwnProperty.call(fieldVisibility,id),hidden=hasDownloadedVisibility?fieldVisibility[id]===true:releaseHidden.has(id);return !hidden&&!item?.retired&&!item?.pending&&item?.visible!==false});return ids.map(id=>{const def=fieldMedicationDefinition(id);if(!def)return null;const status=medicationApprovalStatus(id);return{id,def,status}}).filter(Boolean) as {id:string;def:NonNullable<ReturnType<typeof fieldMedicationDefinition>>;status:ReturnType<typeof medicationApprovalStatus>}[]},[releaseRevision,releaseMeta?.version,releaseMeta?.hiddenMedicationIds,offlineRecord?.hiddenMedicationIds]);
+  const approvedMeds=useMemo(()=>meds.filter(({id,status})=>canOpenPublishedFieldMedication(id,releaseMeta,status)),[meds,releaseMeta]);
   const approvedIds=useMemo(()=>new Set(approvedMeds.map(x=>x.id)),[approvedMeds]);
   const visible=useMemo(()=>approvedMeds.filter(({id,def})=>{
     if(view==="favorites"&&!favorites.includes(id))return false;
@@ -88,7 +104,7 @@ export default function FieldApp(){
   if(selected)return <div className="field-mode-shell field-engine-shell">
     {reportOpen&&<EncounterReport entries={administrations} close={()=>setReportOpen(false)} onDelete={()=>{setAdministrations([]);setReportOpen(false)}}/>}
     <MedicationEngine key={`${selected.id}-${calculationSession}`} medication={selected} activeHeader={<div className="field-active-header" role="banner">
-      <div className={`field-offline-banner ${online?"online":"offline"}`}>{online?"✓ OFFLINE READY":"OFFLINE — Using cached protocol data"} <span>{selected.id==="txa"?"Dept 500:63":CURRENT_DMP_PROTOCOL_REVISION}</span></div>
+      <div className={`field-offline-banner ${online?"online":"offline"}`}>{verifiedOffline?(online?"✓ OFFLINE READY":"OFFLINE — Verified calculator saved"):(online?"OFFLINE NOT VERIFIED":"OFFLINE — Readiness not verified")} <span>{selected.id==="txa"?"Dept 500:63":CURRENT_DMP_PROTOCOL_REVISION}</span></div>
       <div className="field-report-bar"><button type="button" disabled={!administrations.length} onClick={()=>setReportOpen(true)}>Report{administrations.length?` (${administrations.length})`:""}</button></div>
       <div className="field-medication-nav" role="navigation" aria-label={`${selected.name} calculator navigation`}><button type="button" onClick={closeMedication}>‹ Medications</button><span className="field-medication-review"><strong>{selected.name}</strong><small>Reviewed {formatReviewedDate(selectedStatus?.completedAt)}</small></span><button type="button" onClick={closeMedication}>New Calculation</button></div>
     </div>} close={closeMedication} record={entry=>setAdministrations(items=>[...items,entry])} openProtocol={()=>window.open(selected.id==="txa"?"/protocols/txa-500-63.html":"/protocols/dmp-current.pdf","_blank","noopener,noreferrer")}/>
@@ -103,8 +119,8 @@ export default function FieldApp(){
     {reportOpen&&<EncounterReport entries={administrations} close={()=>setReportOpen(false)} onDelete={()=>{setAdministrations([]);setReportOpen(false)}}/>}
     <main className="field-home">
       <InstallAppGuide variant="card"/>
-      <OfflineSetup status={offlineState} record={offlineRecord} error={offlineError} onDownload={()=>void prepareOffline()}/>
-      {!online&&<div className="offline-home-banner"><b>OFFLINE</b> — Using downloaded release {releaseMeta?`v${releaseMeta.version}`:"stored on this device"}.</div>}
+      <OfflineSetup status={offlineState==="ready"&&!verifiedOffline?"needed":offlineState} record={offlineRecord} error={offlineError} onDownload={()=>void prepareOffline()}/>
+      {!online&&<div className="offline-home-banner"><b>OFFLINE</b> — {verifiedOffline?`Using verified calculator release v${releaseMeta?.version}.`:"Offline readiness is not verified on this device."}</div>}
       {releaseMeta&&<div className="field-release-status"><b>LIVE MEDICATION LIBRARY • RELEASE {releaseMeta.version}</b><span>{releaseMeta.medicationCount} medications • Published {new Date(releaseMeta.publishedAt).toLocaleString()}</span></div>}
       {syncState==="failed"&&<div className="field-release-error"><b>Medication library update failed.</b><span>{syncError||"Check your connection and retry. The saved library remains available."}</span></div>}
 
@@ -114,7 +130,7 @@ export default function FieldApp(){
       {view==="treatments"&&<section className="treatment-sort"><div className="section-head"><b>SORT BY TREATMENT</b></div><div className="filter-row">{treatmentFilters.map(x=><button key={x} className={filter===x?"selected":""} onClick={()=>setFilter(f=>f===x?"":x)}>{x}</button>)}</div></section>}
       <div className="results-head"><b>{query?"SEARCH RESULTS":viewTitle}</b><span>{visible.length} medications</span></div>
 
-      {approvedMeds.length===0?<div className="empty-search release-empty"><b>No medications released to Field Mode.</b><span>Complete the current medication review before operational use.</span></div>:
+      {approvedMeds.length===0?<div className="empty-search release-empty"><b>No medications released to Field Mode.</b><span>Field Mode only opens medications with current approval in a published release. Check updates while online; if none are available, use your approved department references.</span></div>:
       <section className="field-med-list">{visible.map(({id,def,status})=>{
         const indications=Array.from(new Set(def.paths.map(p=>p.label.replace(/\s*[—-]\s*(adult|pediatric|peds?).*$/i,"").trim())));
         const reviewed=formatReviewedDate(status.completedAt);

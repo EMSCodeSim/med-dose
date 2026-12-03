@@ -5,6 +5,8 @@ s=path.read_text()
 
 def replace(old,new):
     global s
+    if new in s:
+        return
     if old not in s:
         raise SystemExit(f'Expected source block not found: {old[:80]!r}')
     s=s.replace(old,new,1)

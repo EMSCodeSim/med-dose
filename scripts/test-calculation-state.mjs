@@ -53,7 +53,20 @@ const confirmSafety=async()=>{
 try{
   const {default:FieldApp}=await server.ssrLoadModule('/src/FieldApp.tsx');
   await act(async()=>{root.render(React.createElement(FieldApp));await new Promise(r=>setTimeout(r,30))});
-  assert.equal(host.querySelectorAll('.field-med-card').length,23);
+  assert.equal(host.querySelectorAll(".field-med-card").length,0,"Unverified fresh devices list no medications");
+  await act(async()=>root.render(null));
+  const now=Date.now(),approvedAt=now-1000;
+  const signatures={owner:{reviewer:"Fixture A",approvedAt},lineSafety:{reviewer:"Fixture B",approvedAt},medicalDirector:{reviewer:"Fixture C",approvedAt}};
+  const history={completedAt:approvedAt,clinicalRevision:1,protocolRevision:"July 2026",signatures};
+  localStorage.setItem("metro-med-dose-live-release-v1",JSON.stringify({version:7,publishedAt:new Date(now).toISOString(),protocolRevision:"July 2026",medicationCount:3,medicationIds:["fentanyl","ketamine","adenosine"]}));
+  localStorage.setItem("metro-med-dose-admin-medication-state-v1",JSON.stringify({
+    fentanyl:{medicationId:"fentanyl",clinicalRevision:1,protocolRevision:"July 2026",history:[history]},
+    ketamine:{medicationId:"ketamine",clinicalRevision:1,protocolRevision:"July 2026",history:[history]},
+    adenosine:{medicationId:"adenosine",clinicalRevision:1,protocolRevision:"July 2026",history:[history],reviewStartedAt:now},
+  }));
+  await act(async()=>{root.render(React.createElement(FieldApp));await new Promise(r=>setTimeout(r,30))});
+  assert.equal(host.querySelectorAll(".field-med-card").length,2,"Only the currently approved published medications are shown");
+  assert.ok(!host.textContent.includes("ADENOSINE"),"Pending medication is not exposed in Field Mode");
   await act(async()=>{[...host.querySelectorAll('.field-med-card')].find(x=>x.textContent.includes('FENTANYL')).click();await new Promise(r=>setTimeout(r,30))});
   await clickFentanylAdultPain();
   await click('IV/IOApproved route');
