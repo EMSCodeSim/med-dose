@@ -10,7 +10,7 @@ import {downloadLatestMedicationRelease,readFieldVisibility,readReleaseMeta,type
 import type {RecordedAdministration} from "./encounterTypes";
 import InstallAppGuide from "./InstallAppGuide";
 import OfflineSetup from "./OfflineSetup";
-import {cacheAndVerifyOfflineFiles,OFFLINE_BUNDLE_VERSION,readOfflineReady,saveOfflineReady,type OfflineReadyRecord} from "./offlineReadiness";
+import {cacheAndVerifyOfflineFiles,hasVerifiedOfflineFiles,offlineVerificationKey,OFFLINE_BUNDLE_VERSION,readOfflineReady,saveOfflineReady,type OfflineReadyRecord} from "./offlineReadiness";
 import {flushCalculationReportQueue} from "./calculationReportLog";
 import "./fieldApp.css";
 
@@ -42,6 +42,22 @@ export default function FieldApp(){
     [favorites,setFavorites]=useState<string[]>(()=>readList("mmd-favorites")),[recent,setRecent]=useState<string[]>(()=>readList("mmd-recent")),[reportOpen,setReportOpen]=useState(false),[administrations,setAdministrations]=useState<RecordedAdministration[]>([]),[calculationSession,setCalculationSession]=useState(0),
     [releaseMeta,setReleaseMeta]=useState<ReleaseMeta|null>(readReleaseMeta),[releaseRevision,setReleaseRevision]=useState(0),[syncState,setSyncState]=useState<"idle"|"checking"|"updated"|"failed">("idle"),[syncError,setSyncError]=useState(""),
     [offlineRecord,setOfflineRecord]=useState<OfflineReadyRecord|null>(readOfflineReady),[offlineState,setOfflineState]=useState<"needed"|"downloading"|"ready"|"failed">(()=>readOfflineReady()?"ready":"needed"),[offlineError,setOfflineError]=useState("");
+  const [confirmedOfflineKey,setConfirmedOfflineKey]=useState<string|null>(null);
+  const offlineKey=offlineVerificationKey(offlineRecord,releaseMeta?.version);
+  const verifiedOffline=offlineKey!==null&&confirmedOfflineKey===offlineKey;
+  useEffect(()=>{
+    let current=true;
+    let generation=0;
+    const check=async()=>{
+      const checkId=++generation;
+      const ready=!!offlineKey&&await hasVerifiedOfflineFiles();
+      if(current&&checkId===generation)setConfirmedOfflineKey(ready?offlineKey:null);
+    };
+    void check();
+    window.addEventListener("focus",check);
+    window.addEventListener("pageshow",check);
+    return()=>{current=false;window.removeEventListener("focus",check);window.removeEventListener("pageshow",check)};
+  },[offlineKey,online]);
   useEffect(()=>{sessionStorage.removeItem("mmd-patient")},[]);
   useEffect(()=>{const on=()=>setOnline(true),off=()=>setOnline(false);addEventListener("online",on);addEventListener("offline",off);return()=>{removeEventListener("online",on);removeEventListener("offline",off)}},[]);
   useEffect(()=>localStorage.setItem("mmd-favorites",JSON.stringify(favorites)),[favorites]);
@@ -88,7 +104,7 @@ export default function FieldApp(){
   if(selected)return <div className="field-mode-shell field-engine-shell">
     {reportOpen&&<EncounterReport entries={administrations} close={()=>setReportOpen(false)} onDelete={()=>{setAdministrations([]);setReportOpen(false)}}/>}
     <MedicationEngine key={`${selected.id}-${calculationSession}`} medication={selected} activeHeader={<div className="field-active-header" role="banner">
-      <div className={`field-offline-banner ${online?"online":"offline"}`}>{online?"✓ OFFLINE READY":"OFFLINE — Using cached protocol data"} <span>{selected.id==="txa"?"Dept 500:63":CURRENT_DMP_PROTOCOL_REVISION}</span></div>
+      <div className={`field-offline-banner ${online?"online":"offline"}`}>{verifiedOffline?(online?"✓ OFFLINE READY":"OFFLINE — Verified calculator saved"):(online?"OFFLINE NOT VERIFIED":"OFFLINE — Readiness not verified")} <span>{selected.id==="txa"?"Dept 500:63":CURRENT_DMP_PROTOCOL_REVISION}</span></div>
       <div className="field-report-bar"><button type="button" disabled={!administrations.length} onClick={()=>setReportOpen(true)}>Report{administrations.length?` (${administrations.length})`:""}</button></div>
       <div className="field-medication-nav" role="navigation" aria-label={`${selected.name} calculator navigation`}><button type="button" onClick={closeMedication}>‹ Medications</button><span className="field-medication-review"><strong>{selected.name}</strong><small>Reviewed {formatReviewedDate(selectedStatus?.completedAt)}</small></span><button type="button" onClick={closeMedication}>New Calculation</button></div>
     </div>} close={closeMedication} record={entry=>setAdministrations(items=>[...items,entry])} openProtocol={()=>window.open(selected.id==="txa"?"/protocols/txa-500-63.html":"/protocols/dmp-current.pdf","_blank","noopener,noreferrer")}/>
@@ -103,8 +119,8 @@ export default function FieldApp(){
     {reportOpen&&<EncounterReport entries={administrations} close={()=>setReportOpen(false)} onDelete={()=>{setAdministrations([]);setReportOpen(false)}}/>}
     <main className="field-home">
       <InstallAppGuide variant="card"/>
-      <OfflineSetup status={offlineState} record={offlineRecord} error={offlineError} onDownload={()=>void prepareOffline()}/>
-      {!online&&<div className="offline-home-banner"><b>OFFLINE</b> — Using downloaded release {releaseMeta?`v${releaseMeta.version}`:"stored on this device"}.</div>}
+      <OfflineSetup status={offlineState==="ready"&&!verifiedOffline?"needed":offlineState} record={offlineRecord} error={offlineError} onDownload={()=>void prepareOffline()}/>
+      {!online&&<div className="offline-home-banner"><b>OFFLINE</b> — {verifiedOffline?`Using verified calculator release v${releaseMeta?.version}.`:"Offline readiness is not verified on this device."}</div>}
       {releaseMeta&&<div className="field-release-status"><b>LIVE MEDICATION LIBRARY • RELEASE {releaseMeta.version}</b><span>{releaseMeta.medicationCount} medications • Published {new Date(releaseMeta.publishedAt).toLocaleString()}</span></div>}
       {syncState==="failed"&&<div className="field-release-error"><b>Medication library update failed.</b><span>{syncError||"Check your connection and retry. The saved library remains available."}</span></div>}
 

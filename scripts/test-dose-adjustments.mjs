@@ -57,6 +57,22 @@ try{
   await act(async()=>{safety.click();await new Promise(resolve=>setTimeout(resolve,30))});
   assert.ok(host.textContent.includes("GIVE 90 mcg"),"Initial final dose for 90 kg at 1 mcg/kg remains 90 mcg");
 
+  const concentrationTile=[...host.querySelectorAll(".final-edit-grid button")].find(button=>button.querySelector("small")?.textContent==="CONCENTRATION");
+  await act(async()=>concentrationTile.click());
+  await click("Different concentration");
+  const labelInput=host.querySelector(".builder-custom input:not([type=checkbox])");
+  const labelConfirmed=host.querySelector(".builder-custom input[type=checkbox]");
+  for(const invalid of ["", "0", "-1", "Infinity", "1e309", "0.00001", "0x10"]){
+    await setInput(labelInput,invalid);
+    assert.equal(labelConfirmed.disabled,true,`Blocked invalid concentration ${JSON.stringify(invalid)}`);
+    assert.equal(host.querySelector(".dashboard-give-now-inline"),null);
+  }
+  await setInput(labelInput,"50");
+  assert.equal(labelConfirmed.disabled,false);
+  await act(async()=>labelConfirmed.click());
+  await act(async()=>host.querySelector(".safety-master-confirm input").click());
+  assert.equal(host.querySelector(".dashboard-give-now-inline")?.disabled,false);
+
   await click("CHANGE AMOUNT");
   const amount=host.querySelector(".final-dose-editor input");
   assert.equal(amount?.value,"90","Change Dose editor starts at the calculated dose, not the pathway maximum");
@@ -68,6 +84,10 @@ try{
   await setInput(amount,"1.2345");
   assert.equal(host.querySelector(".final-dose-editor input")?.value,"1.23","Clinician-entered decimals are displayed at the same precision used for recording");
   assert.ok(host.textContent.includes("Draw 0.025 mL"),"Volume math uses the displayed, normalized editable dose");
+  await setInput(amount,"0.01");
+  assert.equal(host.querySelector(".dashboard-give-now-inline")?.disabled,true,"A positive dose that would display as 0 mL cannot be recorded");
+  assert.ok(!host.querySelector(".dashboard-dose-answer")?.textContent.includes("0 mL"));
+  assert.equal(entries.length,0);
   await setInput(amount,"100");
   assert.ok(host.textContent.includes("Draw 2 mL"),"Accepted 100 mcg dose uses the confirmed 50 mcg/mL concentration");
   assert.equal(host.querySelector(".dashboard-give-now-inline")?.disabled,false,"The highest permitted dose is accepted");
