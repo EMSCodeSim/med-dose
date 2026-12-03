@@ -154,14 +154,26 @@ const displayNames:Record<string,string>={
   magnesium:"Magnesium Sulfate",
 };
 
+// Local formulary: D50 is retired here. A cached/published override must not
+// restore a retired pathway, even when the prior record was marked approved.
+const departmentDextrosePathIds=new Set(["adult-d10","ped-d10","newborn-d10","newborn-gel"]);
+const retiredDextroseLabel=/\bd\s*50(?:w)?\b|\b(?:dextrose|glucose)\s*50\b|\b50\s*%/i;
+function departmentDextroseDefinition(medication:GenericMedication|null):GenericMedication|null{
+  if(!medication)return null;
+  const paths=medication.paths.filter(path=>departmentDextrosePathIds.has(path.id)&&
+    !retiredDextroseLabel.test([path.label,path.agent,path.administration].join(" ")));
+  return paths.length?{...medication,paths}:null;
+}
+
 export function fieldMedicationDefinition(id:string):GenericMedication|null{
   const override=loadClinicalOverrides()[id];
-  if(override&&typeof override==="object"&&!Array.isArray(override)&&Array.isArray((override as GenericMedication).paths))return override as GenericMedication;
+  if(override&&typeof override==="object"&&!Array.isArray(override)&&Array.isArray((override as GenericMedication).paths))return id==="dextrose"?departmentDextroseDefinition(override as GenericMedication):override as GenericMedication;
   if(id==="droperidol")return droperidolDefinition();
   if(id==="ketorolac")return ketorolacDefinition();
   if(id==="txa")return txaDefinition();
   const base=clinicalFieldMedicationDefinition(id);
   if(!base)return null;
+  if(id==="dextrose")return departmentDextroseDefinition(base);
   const clinicalChecked=id==="fentanyl"?fentanylProtocolRange(base):id==="midazolam"?midazolamAgeChecked(base):base;
   return displayNames[id]?{...clinicalChecked,name:displayNames[id]}:clinicalChecked;
 }
