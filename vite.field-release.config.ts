@@ -1,15 +1,11 @@
 import {defineConfig,type Plugin,type UserConfig} from "vite";
 import standardizedConfig from "./vite.standardized-workflow.config";
 
-const temporaryFieldRelease:Plugin={
-  name:"temporary-field-release-all-source-meds",
+const fieldRelease:Plugin={
+  name:"field-release-workflow",
   enforce:"pre",
   transform(code,id){
     if(id.endsWith("/src/FieldApp.tsx")){
-      const approvalGate='const approvedMeds=useMemo(()=>meds.filter(({status})=>status.state==="approved"),[meds]);';
-      const releasedGate='const approvedMeds=useMemo(()=>meds,[meds]);';
-      if(!code.includes(approvalGate))throw new Error("FieldApp approval gate signature changed");
-      code=code.replace(approvalGate,releasedGate);
       const searchOld='const q=query.trim().toLowerCase();if(!q)return true;\n    const hay=[id,def.name,brandNames[id],def.protocolId,...(aliases[id]||[]),...def.paths.flatMap(p=>[p.label,p.protocol])].filter(Boolean).join(" ").toLowerCase();return hay.includes(q);';
       const searchNew='const terms=query.trim().toLocaleLowerCase().split(/\\s+/).filter(Boolean);if(!terms.length)return true;\n    const hay=[id,def.name,brandNames[id],def.protocolId,`dmp ${def.protocolId}`,`protocol ${def.protocolId}`,...(aliases[id]||[]),...def.paths.flatMap(p=>[p.label,p.protocol])].filter(Boolean).join(" ").toLocaleLowerCase();return terms.every(term=>hay.includes(term));';
       if(!code.includes(searchOld))throw new Error("FieldApp search filter signature changed");
@@ -45,4 +41,4 @@ const temporaryFieldRelease:Plugin={
   },
 };
 const base=standardizedConfig as UserConfig;
-export default defineConfig({...base,plugins:[...(base.plugins||[]),temporaryFieldRelease]});
+export default defineConfig({...base,plugins:[...(base.plugins||[]),fieldRelease]});

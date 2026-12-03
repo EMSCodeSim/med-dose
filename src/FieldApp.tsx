@@ -2,8 +2,8 @@ import {useCallback,useEffect,useMemo,useState} from "react";
 import MedicationEngine from "./MedicationEngine";
 import EncounterReport from "./EncounterReport";
 import {fieldMedicationDefinition} from "./expandedFieldMedicationDefinitions";
-import {DEFAULT_FIELD_MEDICATION_IDS,CURRENT_DMP_PROTOCOL_REVISION} from "./medicationReleaseConfig";
-import {medicationApprovalStatus} from "./medicationApprovalStatus";
+import {CURRENT_DMP_PROTOCOL_REVISION} from "./medicationReleaseConfig";
+import {canOpenPublishedFieldMedication,medicationApprovalStatus} from "./medicationApprovalStatus";
 import {loadClinicalOverrides} from "./adminMedicationStore";
 import {loadMedicationCatalogState} from "./medicationCatalogStore";
 import {downloadLatestMedicationRelease,readFieldVisibility,readReleaseMeta,type ReleaseMeta} from "./medicationRelease";
@@ -85,8 +85,8 @@ export default function FieldApp(){
     }catch(error){setOfflineState("failed");setOfflineError(error instanceof Error?error.message:"Offline download failed. Check your connection and retry.")}
   };
 
-  const meds=useMemo(()=>{const catalog=loadMedicationCatalogState(),fieldVisibility=readFieldVisibility(),releaseHidden=new Set([...(releaseMeta?.hiddenMedicationIds||[]),...(offlineRecord?.hiddenMedicationIds||[])]);const candidateIds=releaseMeta?.medicationIds?.length?releaseMeta.medicationIds:[...DEFAULT_FIELD_MEDICATION_IDS,...Object.keys(catalog)];const ids=Array.from(new Set(candidateIds)).filter(id=>{const item=catalog[id],hasDownloadedVisibility=Object.prototype.hasOwnProperty.call(fieldVisibility,id),hidden=hasDownloadedVisibility?fieldVisibility[id]===true:releaseHidden.has(id);return !hidden&&!item?.retired&&!item?.pending&&item?.visible!==false});return ids.map(id=>{const def=fieldMedicationDefinition(id);if(!def)return null;const status=medicationApprovalStatus(id);return{id,def,status}}).filter(Boolean) as {id:string;def:NonNullable<ReturnType<typeof fieldMedicationDefinition>>;status:ReturnType<typeof medicationApprovalStatus>}[]},[releaseRevision,releaseMeta?.version,releaseMeta?.hiddenMedicationIds,offlineRecord?.hiddenMedicationIds]);
-  const approvedMeds=useMemo(()=>meds.filter(({status})=>status.state==="approved"),[meds]);
+  const meds=useMemo(()=>{const catalog=loadMedicationCatalogState(),fieldVisibility=readFieldVisibility(),releaseHidden=new Set([...(releaseMeta?.hiddenMedicationIds||[]),...(offlineRecord?.hiddenMedicationIds||[])]);const candidateIds=releaseMeta?.protocolRevision===CURRENT_DMP_PROTOCOL_REVISION&&Array.isArray(releaseMeta?.medicationIds)?releaseMeta.medicationIds:[];const ids=Array.from(new Set(candidateIds)).filter(id=>{const item=catalog[id],hasDownloadedVisibility=Object.prototype.hasOwnProperty.call(fieldVisibility,id),hidden=hasDownloadedVisibility?fieldVisibility[id]===true:releaseHidden.has(id);return !hidden&&!item?.retired&&!item?.pending&&item?.visible!==false});return ids.map(id=>{const def=fieldMedicationDefinition(id);if(!def)return null;const status=medicationApprovalStatus(id);return{id,def,status}}).filter(Boolean) as {id:string;def:NonNullable<ReturnType<typeof fieldMedicationDefinition>>;status:ReturnType<typeof medicationApprovalStatus>}[]},[releaseRevision,releaseMeta?.version,releaseMeta?.hiddenMedicationIds,offlineRecord?.hiddenMedicationIds]);
+  const approvedMeds=useMemo(()=>meds.filter(({id,status})=>canOpenPublishedFieldMedication(id,releaseMeta,status)),[meds,releaseMeta]);
   const approvedIds=useMemo(()=>new Set(approvedMeds.map(x=>x.id)),[approvedMeds]);
   const visible=useMemo(()=>approvedMeds.filter(({id,def})=>{
     if(view==="favorites"&&!favorites.includes(id))return false;
@@ -130,7 +130,7 @@ export default function FieldApp(){
       {view==="treatments"&&<section className="treatment-sort"><div className="section-head"><b>SORT BY TREATMENT</b></div><div className="filter-row">{treatmentFilters.map(x=><button key={x} className={filter===x?"selected":""} onClick={()=>setFilter(f=>f===x?"":x)}>{x}</button>)}</div></section>}
       <div className="results-head"><b>{query?"SEARCH RESULTS":viewTitle}</b><span>{visible.length} medications</span></div>
 
-      {approvedMeds.length===0?<div className="empty-search release-empty"><b>No medications released to Field Mode.</b><span>Complete the current medication review before operational use.</span></div>:
+      {approvedMeds.length===0?<div className="empty-search release-empty"><b>No medications released to Field Mode.</b><span>Field Mode only opens medications with current approval in a published release. Check updates while online; if none are available, use your approved department references.</span></div>:
       <section className="field-med-list">{visible.map(({id,def,status})=>{
         const indications=Array.from(new Set(def.paths.map(p=>p.label.replace(/\s*[—-]\s*(adult|pediatric|peds?).*$/i,"").trim())));
         const reviewed=formatReviewedDate(status.completedAt);

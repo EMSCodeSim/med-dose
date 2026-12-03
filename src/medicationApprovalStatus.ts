@@ -55,6 +55,16 @@ export function medicationApprovalStatus(
   return {...base,state:"approved",label:"APPROVED"};
 }
 
+export function canOpenPublishedFieldMedication(
+  id:string,
+  release:{protocolRevision:string;medicationIds:string[]}|null,
+  status:MedicationApprovalStatus,
+){
+  return release?.protocolRevision===CURRENT_DMP_PROTOCOL_REVISION&&
+    Array.isArray(release.medicationIds)&&release.medicationIds.includes(id)&&
+    status.medicationId===id&&status.protocolRevision===CURRENT_DMP_PROTOCOL_REVISION&&status.state==="approved";
+}
+
 export function releasedMedicationApprovalStatuses(state:MedicationAdminState=loadMedicationAdminState(),now=Date.now()){
   return DEFAULT_FIELD_MEDICATION_IDS.map(id=>medicationApprovalStatus(id,state,now));
 }

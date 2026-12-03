@@ -60,6 +60,19 @@ try{
     assert.equal(entries.length,1);
     console.log("Linked second dose: disabled before minimum, unavailable after configured window.");
   }finally{Date.now=realNow}
+  const {canOpenPublishedFieldMedication}=await server.ssrLoadModule("/src/medicationApprovalStatus.ts");
+  const approved={medicationId:"synthetic",state:"approved",protocolRevision:"July 2026",clinicalRevision:1};
+  const current={protocolRevision:"July 2026",medicationIds:["synthetic"]};
+  assert.equal(canOpenPublishedFieldMedication("synthetic",current,approved),true);
+  for(const state of ["not-reviewed","in-review","changes-pending","overdue","due-soon"]){
+    assert.equal(canOpenPublishedFieldMedication("synthetic",current,{...approved,state}),false);
+  }
+  assert.equal(canOpenPublishedFieldMedication("synthetic",null,approved),false);
+  assert.equal(canOpenPublishedFieldMedication("synthetic",{...current,protocolRevision:"July 2025"},approved),false);
+  assert.equal(canOpenPublishedFieldMedication("synthetic",{...current,medicationIds:[]},approved),false);
+  assert.equal(canOpenPublishedFieldMedication("different",current,approved),false);
+  console.log("Field approval gate rejects pending, stale, missing and unpublished medications.");
+
   const {offlineVerificationKey,hasVerifiedOfflineFiles,OFFLINE_BUNDLE_VERSION}=await server.ssrLoadModule("/src/offlineReadiness.ts");
   const record={bundleVersion:OFFLINE_BUNDLE_VERSION,releaseVersion:7,cachedFiles:11,verifiedAt:1000};
   assert.equal(offlineVerificationKey(null,7),null);
