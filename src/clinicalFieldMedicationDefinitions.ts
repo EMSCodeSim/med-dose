@@ -72,7 +72,7 @@ function patchMidazolam(base:GenericMedication):GenericMedication{
 function patchEpinephrine(base:GenericMedication):GenericMedication{
   const paths=base.paths.map(raw=>{
     if(raw.id==="allergy-ped-small")return {...raw,minAge:4/12,maxAge:12,label:"Moderate/severe allergic reaction — pediatric 4 months to 12 years under 25 kg IM"};
-    if(raw.id==="allergy-ped-large")return {...raw,minAge:4/12,maxAge:12,label:"Moderate/severe allergic reaction — pediatric 4 months to 12 years 25 kg or greater IM"};
+    if(raw.id==="allergy-ped-large")return {...raw,minAge:4/12,maxAge:12,label:"Moderate/severe allergic reaction — pediatric 4 months to 12 years over 25 kg IM"};
     if(raw.id==="infusion")return {...raw,formula:instruction("Prepare epinephrine 1 mcg/mL and titrate the IV/IO infusion to hemodynamic effect."),repeat:"Continuous titration to SBP >90 mmHg, improved respiratory status, and improved perfusion/mentation.",administration:"Mix 1 mg epinephrine in 1000 mL Normal Saline to make 1 mcg/mL. Use a macro drip set. Begin IV/IO infusion wide open to gravity in small aliquots; typical total volume is less than 100 mL. Label the bag EPINEPHRINE 1 mcg/mL.",volumeRequired:false,openEndedRepeats:true};
     return raw;
   });

@@ -52,11 +52,6 @@ const clinicalMedicationOverrides={
 
     if(!id.endsWith("/src/MedicationEngine.tsx"))return null;
 
-    const singleConcentration='const fieldConcentration=useMemo(()=>fieldConcentrationFor(medication.id),[medication.id]);';
-    const multiConcentration='const fieldConcentrations=useMemo(()=>fieldConcentrationsFor(medication.id),[medication.id]),[fieldConcentrationIndex,setFieldConcentrationIndex]=useState(0),fieldConcentration=fieldConcentrations[fieldConcentrationIndex]||null;';
-    if(!code.includes(singleConcentration))throw new Error("MedicationEngine concentration state signature changed");
-    code=code.replace(singleConcentration,multiConcentration);
-
     const helperAnchor='export default function MedicationEngine';
     const versedHelpers=`function midazolamReasonKey(path:GenericDosePath){
   const id=path.id.replace(/-half$/,'');
@@ -92,37 +87,8 @@ export default function MedicationEngine`;
     if(!code.includes(helperAnchor))throw new Error("MedicationEngine export signature changed");
     code=code.replace(helperAnchor,versedHelpers);
 
-    const oldHelper=`function fieldConcentrationFor(id:string):FieldConcentration|null{
-  try{
-    const overrides=loadClinicalOverrides() as Record<string,{concentrations?:FieldConcentration[]}>;
-    const admin=overrides[id]?.concentrations?.find(item=>Number(item?.concentration)>0);
-    if(admin)return admin;
-  }catch{}
-  return commonEmsConcentrationsFor(id).find(item=>Number(item?.concentration)>0)||null;
-}`;
-    const newHelper=`function fieldConcentrationsFor(id:string):FieldConcentration[]{
-  try{
-    const overrides=loadClinicalOverrides() as Record<string,{concentrations?:FieldConcentration[]}>;
-    const admin=(overrides[id]?.concentrations||[]).filter(item=>Number(item?.concentration)>0);
-    if(admin.length)return admin;
-  }catch{}
-  return commonEmsConcentrationsFor(id).filter(item=>Number(item?.concentration)>0);
-}
-
-function epinephrinePathMatchesConcentration(path:GenericDosePath,stockConcentration:number,medicationId:string){
-  if(medicationId!=="epinephrine")return true;
-  if(!(stockConcentration>0))return true;
-  const oneToOneThousand=new Set(["allergy-adult","allergy-ped-small","allergy-ped-large","allergy-ped-infant","stridor","infusion"]);
-  const oneToTenThousand=new Set(["arrest-adult","arrest-ped","brady-ped","push-dose","allergy-ped-refractory-iv","infusion"]);
-  if(Math.abs(stockConcentration-1)<0.000001)return oneToOneThousand.has(path.id);
-  if(Math.abs(stockConcentration-0.1)<0.000001)return oneToTenThousand.has(path.id);
-  return true;
-}`;
-    if(!code.includes(oldHelper))throw new Error("MedicationEngine concentration helper signature changed");
-    code=code.replace(oldHelper,newHelper);
-
     const indicationSignature='const options=agentPaths.filter(x=>x.patient===group);';
-    const indicationReplacement='const options=medication.id==="midazolam"?midazolamReasonOptions(agentPaths,group):agentPaths.filter(x=>x.patient===group&&epinephrinePathMatchesConcentration(x,conc,medication.id));';
+    const indicationReplacement='const options=medication.id==="midazolam"?midazolamReasonOptions(agentPaths,group):agentPaths.filter(x=>x.patient===group);';
     if(!code.includes(indicationSignature))throw new Error("MedicationEngine indication filtering signature changed");
     code=code.replace(indicationSignature,indicationReplacement);
 
@@ -130,23 +96,6 @@ function epinephrinePathMatchesConcentration(path:GenericDosePath,stockConcentra
     const clearerReasonButton='<b>{medication.id==="midazolam"?midazolamReasonLabel(x):cleanIndicationLabel(x.label)}</b><span>{medication.id==="midazolam"?"Choose route next":x.protocol}</span>';
     if(!code.includes(reasonButton))throw new Error("MedicationEngine reason button signature changed");
     code=code.replace(reasonButton,clearerReasonButton);
-
-    // Route-to-path recalculation now lives directly in MedicationEngine so an
-    // edited route updates the dose synchronously without a build-time JSX rewrite.
-
-    code=code.replace(
-      'className={!customConcentrationMode&&concConfirmed?"selected":""}',
-      'className={!customConcentrationMode&&concConfirmed&&fieldConcentrationIndex===0?"selected":""}'
-    );
-    code=code.replace(
-      'onClick={()=>{setCustomConcentrationMode(false);setCustomConcentration("");setConcConfirmed(true);',
-      'onClick={()=>{setFieldConcentrationIndex(0);setCustomConcentrationMode(false);setCustomConcentration("");setConcConfirmed(true);'
-    );
-
-    const customButton='<button type="button" className={customConcentrationMode?"selected":""} onClick={()=>{setCustomConcentrationMode(true);setCustomConcentration("");setConcConfirmed(false)}}><b>Different concentration</b><span>Use only when the physical medication label differs</span></button>';
-    const extraButtons='{fieldConcentrations.slice(1).map((item,index)=><button type="button" key={`${item.label||item.concentration}-${index}`} disabled={needsConcentration&&!validDisplayedVolume(concentrationInUnit(item,concentrationUnit))} className={!customConcentrationMode&&concConfirmed&&fieldConcentrationIndex===index+1?"selected":""} onClick={()=>{setFieldConcentrationIndex(index+1);setCustomConcentrationMode(false);setCustomConcentration("");setConcConfirmed(true);setConcentrationSafetyConfirmed(false);setReturnToResult(false);setStep("safety")}}><b>{item.label||`${fmt(Number(item.concentration))} ${concentrationUnit}/mL`}</b><span>{fmt(Number(item.concentration))} {concentrationUnit}/mL • DEFAULT / DEPARTMENT</span></button>)}';
-    if(!code.includes(customButton))throw new Error("MedicationEngine custom concentration button signature changed");
-    code=code.replace(customButton,extraButtons+customButton);
 
     return {code,map:null};
   },

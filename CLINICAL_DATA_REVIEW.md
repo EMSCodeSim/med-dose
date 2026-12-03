@@ -17,3 +17,15 @@ Denver Metro protocol 9120 specifies agency-specific mixing guidance for adult p
 ## Department concentrations
 
 Medication stock concentrations can vary by agency and supplier. The Admin clinical editor supports department-level concentration records, but every concentration change must be checked against the physical medication and local formulary before completing the three-signature review.
+
+
+## Department formulary restriction
+
+D50 is retired for this department. Do not enable a D50 pathway or stock
+option. Field Mode excludes the retired product even if an older published
+record includes it. The regional protocol reference is unchanged.
+
+The safeguards release does not resolve the separate clinical review of
+age-specific methylprednisolone or naloxone rules, midazolam, droperidol,
+fentanyl, or the ketamine/TXA waivers. Do not publish changes to medication
+records until the department approves the actual release data.
