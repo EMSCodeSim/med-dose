@@ -24,7 +24,6 @@ const common:Record<string,Concentration[]>={
   ],
   dextrose:[
     {label:"D10W 25 g / 250 mL",amount:25000,amountUnit:"mg",volume:250,volumeUnit:"mL",concentration:100,concentrationUnit:"mg/mL"},
-    {label:"D50W 25 g / 50 mL",amount:25000,amountUnit:"mg",volume:50,volumeUnit:"mL",concentration:500,concentrationUnit:"mg/mL"},
   ],
   diltiazem:[{label:"25 mg / 5 mL",amount:25,amountUnit:"mg",volume:5,volumeUnit:"mL",concentration:5,concentrationUnit:"mg/mL"}],
   diphenhydramine:[{label:"50 mg / 1 mL",amount:50,amountUnit:"mg",volume:1,volumeUnit:"mL",concentration:50,concentrationUnit:"mg/mL"}],

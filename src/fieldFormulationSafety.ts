@@ -14,7 +14,6 @@ export function fieldFormulationPolicy(medicationId:string,pathId:string):Policy
   }
   if(medicationId==="dextrose"){
     if(pathId==="newborn-gel")return null; // The selected pathway confirms a physical 40% gel label, not a draw volume.
-    if(pathId==="adult-d50")return {kind:"matching",strength:.5,unit:"g",product:/\bD\s*50(?:W)?\b|\b50\s*%/i,description:"This bolus pathway requires the D50 product."};
     if(["adult-d10","ped-d10","newborn-d10"].includes(pathId))return {kind:"matching",strength:.1,unit:"g",product:/\bD\s*10(?:W)?\b|\b10\s*%/i,description:"This pathway requires the D10 product."};
     return {kind:"reference-only",description:"This dextrose pathway has no verified formulation mapping."};
   }

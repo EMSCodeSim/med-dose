@@ -32,12 +32,27 @@ try{
   };
   const selectSingle=async()=>{await click(".indication-options button, .builder-options button");await click(".route-options button")};
 
-  await load("dextrose",["adult-d50"]);await selectSingle();
-  assert.equal(options().length,1);assert.match(options()[0],/D50W/);
-  assert.ok(!options().some(x=>/D10|Different concentration/.test(x)));
+  const dextrose=fieldMedicationDefinition("dextrose");
+  assert.deepEqual(dextrose.paths.map(p=>p.id),["adult-d10","ped-d10","newborn-d10","newborn-gel"]);
+  await load("dextrose",["adult-d10"]);await selectSingle();
+  assert.equal(options().length,1);assert.match(options()[0],/D10W/);
+  assert.ok(!options().some(x=>/D50|Different concentration/.test(x)));
   await click(".concentration-options button");
   await clickElement(host.querySelector(".safety-master-confirm input"));
-  assert.match(host.querySelector(".dashboard-dose-answer").textContent,/DRAW\s*50 mL/i,"Approved D50 pairing gives a consistent draw volume.");
+  assert.match(host.querySelector(".dashboard-dose-answer").textContent,/DRAW\s*250 mL/i,"D10 remains usable.");
+
+  const {CLINICAL_OVERRIDE_KEY}=await server.ssrLoadModule("/src/adminMedicationStore.ts");
+  const retired={...dextrose.paths[0],id:"adult-d50",label:"D50 bolus",agent:"Dextrose 50%"};
+  localStorage.setItem(CLINICAL_OVERRIDE_KEY,JSON.stringify({dextrose:{...dextrose,paths:[...dextrose.paths,retired],concentrations:[
+    {label:"D50W",concentration:500,concentrationUnit:"mg/mL"},
+    {label:"D10W",concentration:100,concentrationUnit:"mg/mL"},
+  ]}}));
+  assert.ok(!fieldMedicationDefinition("dextrose").paths.some(p=>p.id===retired.id),"A cached release cannot revive a retired pathway.");
+  await load("dextrose",["adult-d10"]);await selectSingle();
+  assert.deepEqual(options().length,1);assert.match(options()[0],/D10W/);
+  localStorage.setItem(CLINICAL_OVERRIDE_KEY,JSON.stringify({dextrose:{...dextrose,paths:[retired]}}));
+  assert.equal(fieldMedicationDefinition("dextrose"),null,"No active option is available when the stored release contains only D50.");
+  localStorage.removeItem(CLINICAL_OVERRIDE_KEY);
 
   await load("calcium",["gluconate-hyperk"]);await selectSingle();
   assert.equal(options().length,1);assert.match(options()[0],/Calcium gluconate/i);

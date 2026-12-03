@@ -29,7 +29,7 @@ The changes do not republish or re-approve any local medication record.
 | --- | --- |
 | 9120 Epinephrine | Confirm the exact pediatric cutoff (the published text uses strict less-than and greater-than language); the calculator stops at equality. Approve the separate agency push-dose preparation and pediatric Base-directed prepared-solution workflow before enabling an app calculation for either. |
 | 9080 / 4150 Calcium | Approve the actual salt labels in the published formulary. Confirm separate-line versus approved flush workflow for concomitant bicarbonate; a shared numerical strength never permits salt substitution. |
-| 9090 / 4050 Dextrose | Verify D10, D50 and neonatal gel as separate products using actual stock; confirm neonatal boundary scenarios. |
+| 9090 / 4050 Dextrose | D50 is retired for this department and is excluded from Field Mode, even if present in a legacy release. Verify D10 and neonatal gel using actual stock; confirm neonatal boundary scenarios. |
 | 9200 / 4120 Methylprednisolone; 9210 Naloxone | Review age-specific adrenal-crisis and severe-compromise pathways in the clinical editor before publication. |
 | 9070 Midazolam | Confirm the small-adult lower-dose decision UI and the pediatric agitation length-based Base-contact gate; do not infer the length band from age or weight. |
 | 9045 Droperidol | Reconcile pediatric weight formula versus length/age chart and define the elderly age/frailty policy locally. |
